@@ -45,8 +45,8 @@
       "sha256": "c7da648c9b534c74381e8b8f50285f9acd9f1968195ffcc404ba2809779025e8"
     },
     "log.md": {
-      "bytes": 10441,
-      "sha256": "4d2f70549b47f9256e8bc27c06666e443201560da0311875b6627fc583dd9015"
+      "bytes": 10718,
+      "sha256": "76e577de74161e06bbfdd5eb912e74b98cf1e9aa6fb6206ca86bbfbdae720ff9"
     },
     "proof.md": {
       "bytes": 27839,
@@ -65,8 +65,8 @@
       "sha256": "3c00b17e032f9a379a6c6b1db800af3153b225c834a9fa1fa6f5b7d87efcc6f9"
     },
     "scripts/check_docs.py": {
-      "bytes": 6095,
-      "sha256": "d50f65667012c4337d696bb08dc8905fe6245078e0545f7c8e45e28fac058bf8"
+      "bytes": 6098,
+      "sha256": "ad94724fa0d10b80a73a9254c72096c16114d3ae1c70a4ce13bf906c32c55389"
     },
     "scripts/prove_theorem_1.py": {
       "bytes": 24941,
@@ -77,8 +77,8 @@
       "sha256": "3aadae2c6542c4fa67b2651f0c4750b73ef7d3b98d2a25cb1ab1834fe01ab785"
     },
     "scripts/tamper_suite.py": {
-      "bytes": 15600,
-      "sha256": "63ef9b32bdbe6658dcdc74c1afd58c390630e28e4205e8532a257037ec32b6a3"
+      "bytes": 15959,
+      "sha256": "4c25017f129c5b314766fe5dfcbea72ad2fca0b909479a1c46a6bf9095bf53dd"
     },
     "scripts/validate_camb.py": {
       "bytes": 9253,

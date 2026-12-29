@@ -122,7 +122,7 @@ def main() -> None:
         nested = [ln for ln in lines if re.match(r"^#{4,}\s", ln)]
         if nested:
             raise ValueError(f"Nested headings (####+) found: {nested}")
-        if re.search(r"^\s+###\s", issue, re.M):
+        if re.search(r"^[ \t]+###\s", issue, re.M):
             raise ValueError("Indented/nested ### heading found")
         ci = lines.index("### Contributors")
         contrib_lines = [ln for ln in lines[ci + 1 : ci + 5] if ln.strip()]

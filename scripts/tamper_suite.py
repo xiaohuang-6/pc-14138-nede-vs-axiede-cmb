@@ -209,6 +209,12 @@ def main() -> None:
             "- [x] I agree to be credited as an author on OpenRSI-Physics follow-up papers according to contribution (each listed contributor has agreed).\n"
             "- [x] The website may show contributors' names and affiliations.\n"
         )
+        # Verify unmutated control issue is ACCEPTED (prevents vacuous rejections on 25-29!)
+        p_good = tmp / "good_issue.md"
+        p_good.write_text(good_issue, encoding="utf-8")
+        cp_good = run_py([str(repo / "scripts" / "check_docs.py"), str(p_good)])
+        assert cp_good.returncode == 0, f"Control good_issue rejected: {cp_good.stderr}"
+
         def test_doc_mut(txt: str, label: str) -> None:
             p = tmp / f"{label}.md"
             p.write_text(txt, encoding="utf-8")
