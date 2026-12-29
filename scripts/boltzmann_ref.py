@@ -170,6 +170,14 @@ def build_bg_py(mode: str, f_ede: float, log10_zc: float, w_post: float, h: floa
             return 1.0
         return 0.5 * (-rhs + math.sqrt(rhs * rhs + 4.0 * rhs))
 
+    # Sanity check: exact Peebles (1968), ApJ 153, 1 (doi:10.1086/149628) equivalence
+    # Lambda_alpha = 8 pi H / (lambda_alpha^3 n_1s) = H E_{2s->1s}^3 / (pi^2 n_1s (hbar c)^3)
+    lam_alpha_m = H_P_SI * C_SI / E_2S_1S_J
+    _lhs_la = 8.0 * math.pi / (lam_alpha_m ** 3)
+    _rhs_la = (E_2S_1S_J ** 3) / (math.pi ** 2 * ((H_P_SI / (2.0 * math.pi)) * C_SI) ** 3)
+    assert abs(_lhs_la - _rhs_la) / _rhs_la < 1e-13, "Peebles Ly-alpha algebraic identity failed"
+    assert abs(HBAR_SI - H_P_SI / (2.0 * math.pi)) / HBAR_SI < 1e-8, "HBAR_SI != h/(2pi)"
+
     x_start = math.log(1.0 / 1601.0)
     def peebles_rhs(x, y):
         xev = min(max(float(y[0]), 1e-6), 1.0)
@@ -182,8 +190,10 @@ def build_bg_py(mode: str, f_ede: float, log10_zc: float, w_post: float, h: floa
         saha_fac = (2.0 * math.pi * M_E_KG * K_B_SI * T / H_P_SI ** 2) ** 1.5
         beta_B = alpha_B * saha_fac * math.exp(-E_I_J / (K_B_SI * T))
         beta_2 = alpha_B * saha_fac * math.exp(-0.25 * E_I_J / (K_B_SI * T))
-        denom_la = max(8.0 * math.pi ** 2 * n_H * max(1.0 - xev, 1e-12) * (HBAR_SI * C_SI) ** 3, 1e-120)
-        lam_a = H_si * 27.0 * (E_2S_1S_J ** 3) / denom_la
+        # Peebles (1968), ApJ 153, 1; Seager, Sasselov & Scott (1999), ApJ 523, L1:
+        # K_H = lambda_alpha^3 / (8 pi H) => Lambda_alpha = H E_{2s->1s}^3 / (pi^2 n_H (1 - x_e) (hbar c)^3)
+        denom_la = max(math.pi ** 2 * n_H * max(1.0 - xev, 1e-12) * (HBAR_SI * C_SI) ** 3, 1e-120)
+        lam_a = H_si * (E_2S_1S_J ** 3) / denom_la
         C_P = (LAMBDA_2S_1S_SI + lam_a) / (LAMBDA_2S_1S_SI + lam_a + beta_2)
         return [C_P * (beta_B * (1.0 - xev) - n_H * alpha_B * xev * xev) / H_si]
 
@@ -319,9 +329,19 @@ def integrate_mode_py(bg: dict, k: float, t_samples: list[float]) -> dict:
             we = bg["w_ede"](a_eff) if (bg["mode"] != "NEDE" or nede_post) else -1.0
             Psi = y[i_phi] - 12.0 * Hc * Hc * (Om_g * y[i_g + 2] + Om_nu * y[i_n + 2]) / (k * k)
             sum_mom = Om_c * y[i_tc] + Om_b * y[i_tb] + 4.0 * k * (Om_g * y[i_g + 1] + Om_nu * y[i_n + 1])
-            if (bg["mode"] == "AXIEDE_FLUID") or (bg["mode"] == "NEDE" and nede_post):
+            sum_d = Om_c * y[i_dc] + Om_b * y[i_db] + 4.0 * (Om_g * y[i_g] + Om_nu * y[i_n])
+            if (bg["mode"] == "AXIEDE_FLUID"):
                 sum_mom += Om_e * (1.0 + we) * y[i_e + 1]
-            Phi_p = -Hc * Psi + 1.5 * Hc * Hc * sum_mom / (k * k)
+                sum_d += Om_e * (1.0 + we) * y[i_e]
+            elif (bg["mode"] == "NEDE" and nede_post):
+                sum_mom += Om_e * (1.0 + we) * y[i_e + 1]
+                sum_d += Om_e * y[i_e]
+            # Hybrid Einstein constraint evolution: Hamiltonian constraint for k < 2*Hc
+            # (actively damps the spurious a*C_H=const mode that grows to ~0.25*Om_m under pure
+            # momentum evolution) and momentum constraint for k >= 2*Hc (avoids -k^2/(3*Hc) stiffness).
+            Phi_p_M = -Hc * Psi + 1.5 * Hc * Hc * sum_mom / (k * k)
+            Phi_p_H = -Hc * Psi - (k * k * y[i_phi] + 1.5 * Hc * Hc * sum_d) / (3.0 * Hc)
+            Phi_p = Phi_p_H if (k < 2.0 * Hc) else Phi_p_M
             dy[i_phi] = Phi_p
             dy[i_dc] = -y[i_tc] + 3.0 * Phi_p
             dy[i_tc] = -Hc * y[i_tc] + k * k * Psi
@@ -391,6 +411,8 @@ def integrate_mode_py(bg: dict, k: float, t_samples: list[float]) -> dict:
         pairs = list(zip(t_samples, sol.y.T))
 
     res = {"tau": [], "Phi": [], "Psi": [], "Theta0": [], "Theta1": [], "Pi": [], "delta_ede": []}
+    max_ham_py = 0.0
+    max_mom_py = 0.0
     for tv, yv in pairs:
         x = float(bg["x_of_tau"](tv))
         a = math.exp(x)
@@ -398,13 +420,34 @@ def integrate_mode_py(bg: dict, k: float, t_samples: list[float]) -> dict:
         H2 = (Hc / (H100_MPC * a)) ** 2
         Om_g = (bg["omega_g"] * a ** (-4)) / H2
         Om_nu = (bg["omega_nu"] * a ** (-4)) / H2
+        Om_b = (bg["omega_b"] * a ** (-3)) / H2
+        Om_c = (bg["omega_c"] * a ** (-3)) / H2
+        nede_post_now = (bg["mode"] == "NEDE" and tv >= bg["tau_star"])
+        a_eff = max(a, bg["a_c"]) if nede_post_now else a
+        Om_e = bg["omega_ede"](a_eff) / H2
+        we = bg["w_ede"](a_eff) if (bg["mode"] != "NEDE" or nede_post_now) else -1.0
         Psi = float(yv[i_phi] - 12.0 * Hc * Hc * (Om_g * yv[i_g + 2] + Om_nu * yv[i_n + 2]) / (k * k))
         Pi = float(yv[i_g + 2] + yv[i_gp] + yv[i_gp + 2])
+        sum_d = Om_c * yv[i_dc] + Om_b * yv[i_db] + 4.0 * (Om_g * yv[i_g] + Om_nu * yv[i_n])
+        sum_mom = Om_c * yv[i_tc] + Om_b * yv[i_tb] + 4.0 * k * (Om_g * yv[i_g + 1] + Om_nu * yv[i_n + 1])
         de = 0.0
         if bg["mode"] == "AXIEDE_FLUID":
             de = float((1.0 + bg["w_ede"](a)) * yv[i_e])
-        elif bg["mode"] == "NEDE" and tv >= bg["tau_star"]:
+            sum_d += Om_e * (1.0 + we) * yv[i_e]
+            sum_mom += Om_e * (1.0 + we) * yv[i_e + 1]
+        elif nede_post_now:
             de = float(yv[i_e])
+            sum_d += Om_e * yv[i_e]
+            sum_mom += Om_e * (1.0 + we) * yv[i_e + 1]
+        Phi_p_M = -Hc * Psi + 1.5 * Hc * Hc * sum_mom / (k * k)
+        Phi_p_H = -Hc * Psi - (k * k * yv[i_phi] + 1.5 * Hc * Hc * sum_d) / (3.0 * Hc)
+        Phi_p = Phi_p_H if (k < 2.0 * Hc) else Phi_p_M
+        h_lhs = k * k * yv[i_phi] + 3.0 * Hc * (Phi_p + Hc * Psi)
+        h_rhs = -1.5 * Hc * Hc * sum_d
+        m_lhs = k * k * (Phi_p + Hc * Psi)
+        m_rhs = 1.5 * Hc * Hc * sum_mom
+        max_ham_py = max(max_ham_py, float(abs(h_lhs - h_rhs) / max(abs(h_lhs), abs(h_rhs), Hc * Hc * 1e-6)))
+        max_mom_py = max(max_mom_py, float(abs(m_lhs - m_rhs) / max(abs(m_lhs), abs(m_rhs), k * k * Hc * 1e-6)))
         res["tau"].append(tv)
         res["Phi"].append(float(yv[i_phi]))
         res["Psi"].append(Psi)
@@ -412,6 +455,8 @@ def integrate_mode_py(bg: dict, k: float, t_samples: list[float]) -> dict:
         res["Theta1"].append(float(yv[i_g + 1]))
         res["Pi"].append(Pi)
         res["delta_ede"].append(de)
+    res["max_ham_rel_err"] = max_ham_py
+    res["max_mom_rel_err"] = max_mom_py
     return res
 
 
@@ -441,11 +486,30 @@ def main() -> None:
             a_cp = np.array(cref[fld])
             scale = max(float(np.max(np.abs(a_cp))), 1e-12)
             pert_errs[fld + "_max_rel_err"] = float(np.max(np.abs(a_py - a_cp)) / scale)
-        report[mode] = {"bg_errs": bg_errs, "pert_errs": pert_errs, "cpp_max_ham_err": cref["max_ham_rel_err"]}
-        print(f"XCHECK {mode}: max_bg={max(bg_errs.values()):.3e} max_pert={max(pert_errs.values()):.3e} ham={cref['max_ham_rel_err']:.3e}")
+        report[mode] = {
+            "bg_errs": bg_errs,
+            "pert_errs": pert_errs,
+            "cpp_max_ham_err": cref["max_ham_rel_err"],
+            "cpp_max_mom_err": cref.get("max_mom_rel_err", -1.0),
+            "py_max_ham_err": py_m["max_ham_rel_err"],
+            "py_max_mom_err": py_m["max_mom_rel_err"],
+        }
+        print(
+            f"XCHECK {mode}: max_bg={max(bg_errs.values()):.3e} max_pert={max(pert_errs.values()):.3e} "
+            f"cpp_ham={cref['max_ham_rel_err']:.3e} cpp_mom={cref.get('max_mom_rel_err', -1.0):.3e} "
+            f"py_ham={py_m['max_ham_rel_err']:.3e} py_mom={py_m['max_mom_rel_err']:.3e}"
+        )
         # Dynamic assertions (tight agreement between independent Radau Python & RK4 C++17!)
+        if mode == "LCDM":
+            assert 1085.0 <= bg["z_rec"] <= 1095.0, f"LCDM z_rec out of range: {bg['z_rec']}"
+            assert 143.5 <= bg["r_s_rec"] <= 145.5, f"LCDM r_s out of range: {bg['r_s_rec']}"
+            assert 1.036 <= bg["theta_s_100"] <= 1.044, f"LCDM 100*theta_s out of range: {bg['theta_s_100']}"
         assert max(bg_errs.values()) < 1e-6, f"BG mismatch {mode}: {bg_errs}"
         assert max(pert_errs.values()) < 1e-2, f"Pert mismatch {mode}: {pert_errs}"
+        assert cref["max_ham_rel_err"] < 1e-3, f"C++ Hamiltonian residual too high for {mode}: {cref['max_ham_rel_err']}"
+        assert cref.get("max_mom_rel_err", 1.0) < 1e-3, f"C++ Momentum residual too high for {mode}: {cref.get('max_mom_rel_err')}"
+        assert py_m["max_ham_rel_err"] < 1e-3, f"Python Hamiltonian residual too high for {mode}: {py_m['max_ham_rel_err']}"
+        assert py_m["max_mom_rel_err"] < 1e-3, f"Python Momentum residual too high for {mode}: {py_m['max_mom_rel_err']}"
 
     out_path = data_dir / "xcheck_py_cpp.json"
     out_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")

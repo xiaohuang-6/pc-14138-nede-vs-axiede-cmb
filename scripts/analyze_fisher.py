@@ -101,7 +101,20 @@ def gls_marginalized_snr(diff_vec: np.ndarray, jac_cols: np.ndarray, cov_blocks:
 
 def main() -> None:
     data_dir = Path(__file__).resolve().parent.parent / "data"
-    raw = json.loads((data_dir / "boltzmann_spectra.json").read_text(encoding="utf-8"))
+    in_path = data_dir / "boltzmann_spectra.json"
+    out_path = data_dir / "fisher_results.json"
+    args = sys.argv[1:]
+    i = 0
+    while i < len(args):
+        if args[i] == "--input" and i + 1 < len(args):
+            in_path = Path(args[i + 1])
+            i += 2
+        elif args[i] == "--output" and i + 1 < len(args):
+            out_path = Path(args[i + 1])
+            i += 2
+        else:
+            raise SystemExit("Usage: analyze_fisher.py [--input <spectra.json>] [--output <fisher.json>]")
+    raw = json.loads(in_path.read_text(encoding="utf-8"))
     ell = np.array(raw["ell"], dtype=float)
     # Bin widths d_ell covering [ell_0..ell_end] without double-counting
     d_ell = np.zeros_like(ell)
@@ -127,7 +140,12 @@ def main() -> None:
             arr = np.array(jm[fld], dtype=float)
             assert arr.shape == ell.shape and np.all(np.isfinite(arr)), f"Non-finite or malformed jac {jname}.{fld}"
     params_8 = ["omega_b", "omega_c", "h", "ln10As", "n_s", "tau_reio", "f_ede", "log10_zc"]
-    params_9 = params_8 + ["w_post_NEDE"]
+    params_9_w = params_8 + ["w_post_NEDE"]
+    has_nuisance = ("theta_i_AXI" in jac_dict) and ("H_over_m_NEDE" in jac_dict)
+    params_9_th = params_8 + (["theta_i_AXI"] if "theta_i_AXI" in jac_dict else [])
+    params_9_hm = params_8 + (["H_over_m_NEDE"] if "H_over_m_NEDE" in jac_dict else [])
+    params_10_no_w = params_8 + (["theta_i_AXI", "H_over_m_NEDE"] if has_nuisance else [])
+    params_11 = params_9_w + (["theta_i_AXI", "H_over_m_NEDE"] if has_nuisance else [])
 
     def build_jac(pnames: list[str]) -> np.ndarray:
         J = np.zeros((len(ell), 3, len(pnames)))
@@ -139,7 +157,11 @@ def main() -> None:
 
     J6 = build_jac(params_8[:6])
     J8 = build_jac(params_8)
-    J9 = build_jac(params_9)
+    J9 = build_jac(params_9_w)
+    J9_th = build_jac(params_9_th)
+    J9_hm = build_jac(params_9_hm)
+    J10 = build_jac(params_10_no_w)
+    J11 = build_jac(params_11)
 
     experiments = {
         "CV_limited": (1.0, 0.0, 0.0, 0.0),
@@ -178,6 +200,10 @@ def main() -> None:
         ("NEDE_TWO_FLUID_vs_NEDE_BASE", "NEDE_TWO_FLUID", "NEDE_BASE"),
         ("AXIEDE_KG_vs_AXIEDE_BASE", "AXIEDE_KG", "AXIEDE_BASE"),
         ("AXIEDE_N2_vs_AXIEDE_BASE", "AXIEDE_N2", "AXIEDE_BASE"),
+        ("AXIEDE_TH20_vs_AXIEDE_BASE", "AXIEDE_TH20", "AXIEDE_BASE"),
+        ("AXIEDE_TH29_vs_AXIEDE_BASE", "AXIEDE_TH29", "AXIEDE_BASE"),
+        ("NEDE_BASE_vs_AXIEDE_TH20", "NEDE_BASE", "AXIEDE_TH20"),
+        ("NEDE_BASE_vs_AXIEDE_TH29", "NEDE_BASE", "AXIEDE_TH29"),
         # Physical ablations
         ("ABL_bg_shape_only", "ABL_NEDE_CS1_ADIAB", "ABL_AXIEDE_CS1"),
         ("ABL_sound_speed_in_NEDE", "NEDE_BASE", "ABL_NEDE_CS1_TRIG"),
@@ -186,6 +212,8 @@ def main() -> None:
         ("ABL_trigger_Hm05_vs_Hm02", "ABL_NEDE_HM05", "NEDE_BASE"),
         ("ABL_equal_w05_NEDE_vs_AXIEDE", "ABL_NEDE_W05", "AXIEDE_BASE"),
     ]
+    # Keep only pairs present in the input spectra file (supports --subset-conv)
+    pairs = [(pn, ma, mb) for pn, ma, mb in pairs if ma in models and mb in models]
     # Add grid pairs if present
     for fe in (6, 14):
         for zc in (2500, 5000):
@@ -226,10 +254,27 @@ def main() -> None:
                 raw_s, m6, _ = gls_marginalized_snr(dv, J6, cov, cidx, bands["full_30_2500"])
                 _, m8, _ = gls_marginalized_snr(dv, J8, cov, cidx, bands["full_30_2500"])
                 _, m9, _ = gls_marginalized_snr(dv, J9, cov, cidx, bands["full_30_2500"])
-                eres[cname] = {"raw": raw_s, "marg_6LCDM": m6, "marg_8params": m8, "marg_9params_plus_w": m9}
+                _, m9_th, _ = gls_marginalized_snr(dv, J9_th, cov, cidx, bands["full_30_2500"])
+                _, m9_hm, _ = gls_marginalized_snr(dv, J9_hm, cov, cidx, bands["full_30_2500"])
+                _, m10, _ = gls_marginalized_snr(dv, J10, cov, cidx, bands["full_30_2500"])
+                _, m11, _ = gls_marginalized_snr(dv, J11, cov, cidx, bands["full_30_2500"])
+                eres[cname] = {
+                    "raw": raw_s,
+                    "marg_6LCDM": m6,
+                    "marg_8params": m8,
+                    "marg_9params_plus_w": m9,
+                    "marg_9params_plus_thetai": m9_th,
+                    "marg_9params_plus_Hoverm": m9_hm,
+                    "marg_10params_no_w": m10,
+                    "marg_11params_full": m11,
+                }
             eres["pol_boost_8params"] = (
                 eres["TT_TE_EE"]["marg_8params"] / eres["TT"]["marg_8params"]
                 if eres["TT"]["marg_8params"] > 1e-12 else 0.0
+            )
+            eres["pol_boost_11params"] = (
+                eres["TT_TE_EE"]["marg_11params_full"] / eres["TT"]["marg_11params_full"]
+                if eres["TT"]["marg_11params_full"] > 1e-12 else 0.0
             )
             res_p["experiments"][ename] = eres
 
@@ -253,10 +298,17 @@ def main() -> None:
                  "raw_dTT_uK2": float(dv[k, 0]), "raw_dTE_uK2": float(dv[k, 1]), "raw_dEE_uK2": float(dv[k, 2])}
                 for k in order
             ]
-            # Fraction of total marginalized chi2 in low/mid/high multipole bands
+            # Fraction of total marginalized chi2 in low/mid/high multipole bands (both 8-param conditional and 11-param local marg)
             tot_c2 = float(np.sum(chi2_per_bin))
             res_p["cv_global_marg8_chi2_fraction_by_band"] = {
                 bname: float(np.sum(chi2_per_bin[bmask]) / max(tot_c2, 1e-30))
+                for bname, bmask in bands.items() if bname != "full_30_2500"
+            }
+            _, _, wd_perp11 = gls_marginalized_snr(dv, J11, cov_cv, [0, 1, 2], bands["full_30_2500"])
+            chi2_11 = np.sum(wd_perp11.reshape(-1, 3) ** 2, axis=1)
+            tot_11 = float(np.sum(chi2_11))
+            res_p["cv_global_marg11_chi2_fraction_by_band"] = {
+                bname: float(np.sum(chi2_11[bmask]) / max(tot_11, 1e-30))
                 for bname, bmask in bands.items() if bname != "full_30_2500"
             }
 
@@ -274,6 +326,10 @@ def main() -> None:
     te_min_idx = int(np.where((ell >= 80) & (ell <= 220))[0][np.argmin(te_l[(ell >= 80) & (ell <= 220)])])
     te_max_idx = int(np.where((ell >= 220) & (ell <= 420))[0][np.argmax(te_l[(ell >= 220) & (ell <= 420)])])
 
+    phys_ham_errs = [float(m["max_ham_rel_err"]) for m in models.values() if not m.get("nede_adiabatic_ic", False)]
+    phys_mom_errs = [float(m.get("max_mom_rel_err", -1.0)) for m in models.values() if not m.get("nede_adiabatic_ic", False)]
+    worst_phys_ham = max(phys_ham_errs)
+    worst_phys_mom = max(phys_mom_errs)
     lcdm_checks = {
         "ell_TT_peak1": int(ell[pk1_idx]),
         "Dl_TT_peak1_uK2": float(tt_l[pk1_idx]),
@@ -292,12 +348,20 @@ def main() -> None:
         "z_rec": lcdm["z_rec"],
         "100_theta_s": lcdm["100_theta_s"],
         "worst_hamiltonian_rel_err": raw["worst_hamiltonian_rel_err"],
+        "worst_momentum_rel_err": raw.get("worst_momentum_rel_err", -1.0),
+        "worst_physical_ham_rel_err": worst_phys_ham,
+        "worst_physical_mom_rel_err": worst_phys_mom,
     }
 
-    # Dynamic sanity assertions
+    # Dynamic regression & sanity assertions
     assert 190 <= lcdm_checks["ell_TT_peak1"] <= 260, f"TT peak1 off: {lcdm_checks}"
     assert 480 <= lcdm_checks["ell_TT_peak2"] <= 600, f"TT peak2 off: {lcdm_checks}"
     assert 2000.0 <= lcdm_checks["Dl_TT_peak1_uK2"] <= 12000.0, f"TT peak1 amp off: {lcdm_checks}"
+    assert 1085.0 <= float(lcdm_checks["z_rec"]) <= 1095.0, f"LCDM z_rec off (Peebles Ly-alpha check): {lcdm_checks['z_rec']}"
+    assert 143.5 <= float(lcdm_checks["r_s_rec_Mpc"]) <= 145.5, f"LCDM r_s off (Peebles Ly-alpha check): {lcdm_checks['r_s_rec_Mpc']}"
+    assert 1.036 <= float(lcdm_checks["100_theta_s"]) <= 1.044, f"LCDM 100*theta_s off: {lcdm_checks['100_theta_s']}"
+    assert 0.0 <= worst_phys_ham < 0.01, f"Physical Hamiltonian residual too high: {worst_phys_ham}"
+    assert 0.0 <= worst_phys_mom < 0.01, f"Physical Momentum residual too high: {worst_phys_mom}"
     assert comparisons["NEDE_BASE_vs_AXIEDE_BASE"]["experiments"]["CV_limited"]["TT_TE_EE"]["marg_8params"] > 0.0
 
     # 3. Also summarize matched parameter table across all models
@@ -305,26 +369,36 @@ def main() -> None:
         nm: {
             "h": m["h"], "f_ede": m["f_ede"], "log10_zc": m["log10_zc"], "w_post": m["w_post"],
             "r_s_rec_Mpc": m["r_s_rec_Mpc"], "r_d_silk_Mpc": m["r_d_silk_Mpc"],
-            "100_theta_s": m["100_theta_s"], "z_rec": m["z_rec"], "max_ham_rel_err": m["max_ham_rel_err"],
+            "100_theta_s": m["100_theta_s"], "z_rec": m["z_rec"],
+            "max_ham_rel_err": m["max_ham_rel_err"],
+            "max_mom_rel_err": m.get("max_mom_rel_err", -1.0),
         }
         for nm, m in models.items()
     }
 
     out = {
         "theorem": "T4_marginalized_fisher_and_ablation",
+        "marg_conditional_note": "marg_8params is conditional on fixed (w_*, theta_i=2.6, H_*/m=0.2); marg_11params_full additionally performs local linear Fisher marginalization over (w_*, theta_i, H_*/m) around those fiducial values.",
         "lcdm_sanity_checks": lcdm_checks,
         "model_summary": model_summary,
         "comparisons": comparisons,
         "status": "VERIFIED",
     }
-    out_path = data_dir / "fisher_results.json"
     out_path.write_text(json.dumps(out, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(f"FISHER_OK wrote {out_path}")
+    print(f"  LCDM z_rec={lcdm_checks['z_rec']:.2f} r_s={lcdm_checks['r_s_rec_Mpc']:.4f} 100th={lcdm_checks['100_theta_s']:.6f} phys_ham={worst_phys_ham:.3e} phys_mom={worst_phys_mom:.3e}")
     print(f"  LCDM TT peaks: l1={lcdm_checks['ell_TT_peak1']} ({lcdm_checks['Dl_TT_peak1_uK2']:.1f}), l2={lcdm_checks['ell_TT_peak2']} ({lcdm_checks['Dl_TT_peak2_uK2']:.1f}), l3={lcdm_checks['ell_TT_peak3']} ({lcdm_checks['Dl_TT_peak3_uK2']:.1f})")
     print(f"  LCDM TE trough1={lcdm_checks['ell_TE_trough1']} ({lcdm_checks['Dl_TE_trough1_uK2']:.1f}), peak1={lcdm_checks['ell_TE_peak1']} ({lcdm_checks['Dl_TE_peak1_uK2']:.1f}); EE pk={lcdm_checks['ell_EE_peak2_300_500']} ({lcdm_checks['Dl_EE_peak2_uK2']:.1f})")
     base_c = comparisons["NEDE_BASE_vs_AXIEDE_BASE"]["experiments"]
     for en in ("CV_limited", "Planck_like", "ACT_SPT_like", "CMB_S4_like"):
-        print(f"  NEDE_BASE vs AXIEDE_BASE [{en}]: TT={base_c[en]['TT']['marg_8params']:.2f} TE={base_c[en]['TE']['marg_8params']:.2f} EE={base_c[en]['EE']['marg_8params']:.2f} ALL={base_c[en]['TT_TE_EE']['marg_8params']:.2f} (boost={base_c[en]['pol_boost_8params']:.2f}x, +w={base_c[en]['TT_TE_EE']['marg_9params_plus_w']:.2f})")
+        print(
+            f"  NEDE_BASE vs AXIEDE_BASE [{en}]: TT={base_c[en]['TT']['marg_8params']:.2f} "
+            f"TE={base_c[en]['TE']['marg_8params']:.2f} EE={base_c[en]['EE']['marg_8params']:.2f} "
+            f"ALL8={base_c[en]['TT_TE_EE']['marg_8params']:.2f} "
+            f"(+w={base_c[en]['TT_TE_EE']['marg_9params_plus_w']:.2f}, "
+            f"+w,th,H/m={base_c[en]['TT_TE_EE']['marg_11params_full']:.2f}, "
+            f"boost8={base_c[en]['pol_boost_8params']:.2f}x, boost11={base_c[en]['pol_boost_11params']:.2f}x)"
+        )
 
 
 if __name__ == "__main__":

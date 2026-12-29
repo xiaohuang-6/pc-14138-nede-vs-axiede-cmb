@@ -5,20 +5,28 @@
       "sha256": "6718b03a1a1a34428794d53529e75c7010da27ad31a571204b579878933e07ca"
     },
     "README.md": {
-      "bytes": 4644,
-      "sha256": "705871d8a9ab6626688769101ed4e8cfa9fba186e256cca816b5e6cb4ac10c26"
+      "bytes": 5646,
+      "sha256": "b65448d041cf49d047bc27fdc5c698889077332671a8c36b6623c856198e952e"
     },
     "data/boltzmann_spectra.json": {
-      "bytes": 244753,
-      "sha256": "d6d601ec6e0c781066ca59b9559fa33d7771b12169a82bf1e356cfca12e002ff"
+      "bytes": 277487,
+      "sha256": "0ed3999314995b9cb7604f86b1f20d8e0ebe67d880b1e91b675aebf9c6421983"
+    },
+    "data/camb_validation.json": {
+      "bytes": 7044,
+      "sha256": "e6941ea907fdb34b7450eb3880fba734812c1b925b44b08843f9c28d2fd4f7b4"
+    },
+    "data/convergence_study.json": {
+      "bytes": 14862,
+      "sha256": "70d3ece3b3827fe99d7ba83a139706fd80a22b13ec0c8548dfe765733e190f1d"
     },
     "data/cpp_mode_ref.json": {
-      "bytes": 3469,
-      "sha256": "21c9f7002b895634414955800c769b821d3310537f384b7cd7d191bdb3ca62e6"
+      "bytes": 3650,
+      "sha256": "ce5a2c20126833a6f4d26ee2689927562c13de5cba97b8adc163f80f4830c63b"
     },
     "data/fisher_results.json": {
-      "bytes": 102537,
-      "sha256": "feda356bc57b6bc4331fc3613cc7b502d68c1e231f23c8ec42cf737d8d3c4a44"
+      "bytes": 222783,
+      "sha256": "37ad408bcf6ecb23eb913b9362bbb480b85caddf587d2722b45fbc3ad507298b"
     },
     "data/results_t1.json": {
       "bytes": 9931,
@@ -33,28 +41,28 @@
       "sha256": "1982d2be8b9279e8fc8705b837c8ff6d9f0576afda32e3db40add35705071ec6"
     },
     "data/xcheck_py_cpp.json": {
-      "bytes": 1901,
-      "sha256": "21f480fba19cb90046602b798e34deb37a44e1abbbfacb2aa91d8ee718963e99"
+      "bytes": 2302,
+      "sha256": "c7da648c9b534c74381e8b8f50285f9acd9f1968195ffcc404ba2809779025e8"
     },
     "log.md": {
-      "bytes": 7043,
-      "sha256": "3f6c5a6cfa00e94f7f3d6b8417008667c733e2cf42eeb84065d2080a7129dc1a"
+      "bytes": 10441,
+      "sha256": "4d2f70549b47f9256e8bc27c06666e443201560da0311875b6627fc583dd9015"
     },
     "proof.md": {
-      "bytes": 22070,
-      "sha256": "db855cb298fd80e0ba1c597f7bc0b940ae484dfdc78a66791d1e421de7139379"
+      "bytes": 27839,
+      "sha256": "81acecea9c58d5c117ad880e31a7a063f098c2daaa8b4cc687f7240827955e75"
     },
     "scripts/analyze_fisher.py": {
-      "bytes": 16363,
-      "sha256": "2033b35c8834aa20dbf7c9850d99192228c4512b4696da5811d297e383ac6fbb"
+      "bytes": 21009,
+      "sha256": "d2acd7034deef1aa664263895d55cbfc5e6cf63231bca80ce3b8b2ce72e44f50"
     },
     "scripts/audit_sources.py": {
       "bytes": 13142,
       "sha256": "c86992f311ad166568caab44fd68397af1e29b397cc8b998c73a861fada52104"
     },
     "scripts/boltzmann_ref.py": {
-      "bytes": 21035,
-      "sha256": "55dabadac63840f28fb447c9508abcb0de6aef7344b99d444eb99e804182de42"
+      "bytes": 25149,
+      "sha256": "3c00b17e032f9a379a6c6b1db800af3153b225c834a9fa1fa6f5b7d87efcc6f9"
     },
     "scripts/check_docs.py": {
       "bytes": 6095,
@@ -69,20 +77,24 @@
       "sha256": "3aadae2c6542c4fa67b2651f0c4750b73ef7d3b98d2a25cb1ab1834fe01ab785"
     },
     "scripts/tamper_suite.py": {
-      "bytes": 12589,
-      "sha256": "06274765b52ba2ca18493072763bb69278c77e16b67aac33c9bb08466aee2175"
+      "bytes": 15600,
+      "sha256": "63ef9b32bdbe6658dcdc74c1afd58c390630e28e4205e8532a257037ec32b6a3"
+    },
+    "scripts/validate_camb.py": {
+      "bytes": 9253,
+      "sha256": "8a5899fd8122a4adbf761ed56fb678826b0b32b45a71e145e64605f5a13258cc"
     },
     "src/verify_pc14138.cpp": {
-      "bytes": 89536,
-      "sha256": "cdd77efee5af8855599b41b2cf1f328be84388e83ac9cb64b18243e14e17e4d4"
+      "bytes": 96200,
+      "sha256": "774b236de1e5bfaf2256db110ab7aae4ad8b940e709a72ee5ffb9d84fa4b8366"
     },
     "trace/events.jsonl": {
       "bytes": 335594,
       "sha256": "60b1f8a633679dd6d8b67f13ac38d37da188fa4399f9bd683d1d7fb51fb956c7"
     },
     "verify.sh": {
-      "bytes": 2975,
-      "sha256": "a166629493787ceefdc88c77bc3c88eb4d03af9ac305c651ac57a2a220222b69"
+      "bytes": 3627,
+      "sha256": "646f2f36c585b014ce52ea9100e1a082dc814ac4794625efc694823cacf19722"
     }
   },
   "problem": "PC-14138"

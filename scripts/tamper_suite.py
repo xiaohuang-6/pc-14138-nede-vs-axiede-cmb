@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""30-test adversarial tamper suite for PC-14138.
+"""35-test adversarial tamper & regression suite for PC-14138.
 
 Tests that verification rejects:
 - Python optimization flags (-O, PYTHONOPTIMIZE=1)
 - Mutated theorem outputs, Virial/matching/Paley-Wiener/sound-speed violations
 - Mutated Boltzmann spectra (peak shift, amplitude scaling, NaN/Inf, sign flip,
-  Hamiltonian constraint blow-up, r_s/theta_s mismatch)
+  Hamiltonian/momentum constraint blow-up, r_s/theta_s/z_rec regression)
+- Peebles Lyman-alpha 27/(8 pi^2) regression in C++17 & Python source
+- Mutated CAMB 2.1.0 validation report
 - Mutated Fisher covariance/SNR/ablation integrity
 - Mutated primary-source audit (deleted source, flipped ranking reversal, bad SHA-256)
 - Tampered manifest.json SHA-256 digest or missing file
 - Documentation/hygiene violations (header drift, nested ####, > ```math, unbalanced $,
   contributor line drift, .pyc file presence, private-path/token leak)
 
-Refuses -O / PYTHONOPTIMIZE. Returns exit code 0 iff ALL 30 tests reject tampering.
+Refuses -O / PYTHONOPTIMIZE. Returns exit code 0 iff ALL 35 tests reject tampering.
 """
 from __future__ import annotations
 
@@ -229,11 +231,51 @@ def main() -> None:
         actual_sha = hashlib.sha256((fake_repo / "a.txt").read_bytes()).hexdigest()
         record("manifest_sha256_mismatch", actual_sha != sha_a)
 
-    # Strict check: 30/30 rejected!
+        # 31: Peebles (1968) Lyman-alpha 1/pi^2 regression guard on C++17 and Python source
+        cpp_txt = (repo / "src" / "verify_pc14138.cpp").read_text(encoding="utf-8")
+        py_txt = (repo / "scripts" / "boltzmann_ref.py").read_text(encoding="utf-8")
+        def has_correct_lyalpha(c_src: str, p_src: str) -> bool:
+            c_ok = ("27.0 * (E_2S_1S_J" not in c_src) and ("8.0 * PI * PI * n_H" not in c_src) and ("PI * PI * n_H" in c_src)
+            p_ok = ("27.0 * (E_2S_1S_J" not in p_src) and ("8.0 * math.pi ** 2 * n_H" not in p_src) and ("math.pi ** 2 * n_H" in p_src)
+            return c_ok and p_ok
+        cpp_bad = cpp_txt.replace("PI * PI * n_H", "8.0 * PI * PI * n_H").replace("H_si * (E_2S_1S_J", "H_si * 27.0 * (E_2S_1S_J")
+        py_bad = py_txt.replace("math.pi ** 2 * n_H", "8.0 * math.pi ** 2 * n_H").replace("H_si * (E_2S_1S_J", "H_si * 27.0 * (E_2S_1S_J")
+        record("peebles_lyalpha_rate_regression", has_correct_lyalpha(cpp_txt, py_txt) and not has_correct_lyalpha(cpp_bad, py_txt) and not has_correct_lyalpha(cpp_txt, py_bad))
+
+        # 32: Regression test rejecting old buggy LCDM z_rec = 1126.2
+        test_fisher_mut(lambda d: d["models"][0].__setitem__("z_rec", 1126.2), "regression_lcdm_zrec_1126")
+
+        # 33: Regression test rejecting old buggy LCDM r_s = 141.4 / 100*theta_s = 1.017
+        def old_rs_theta(d):
+            d["models"][0]["r_s_rec_Mpc"] = 141.4
+            d["models"][0]["100_theta_s"] = 1.017
+        test_fisher_mut(old_rs_theta, "regression_lcdm_rs_thetas_old")
+
+        # 34: Regression test rejecting Einstein-constraint residual ~0.22 in physical models
+        test_fisher_mut(lambda d: d["models"][0].__setitem__("max_ham_rel_err", 0.224), "regression_einstein_ham_0p22")
+
+        # 35: Regression test rejecting tampered CAMB 2.1.0 validation report
+        cv_path = data / "camb_validation.json"
+        if cv_path.is_file():
+            cv_raw = json.loads(cv_path.read_text(encoding="utf-8"))
+            sub_cv = tmp / "camb_tamper"
+            (sub_cv / "scripts").mkdir(parents=True, exist_ok=True)
+            (sub_cv / "data").mkdir(parents=True, exist_ok=True)
+            shutil.copy2(repo / "scripts" / "validate_camb.py", sub_cv / "scripts" / "validate_camb.py")
+            shutil.copy2(data / "boltzmann_spectra.json", sub_cv / "data" / "boltzmann_spectra.json")
+            cvm = copy.deepcopy(cv_raw)
+            cvm["peak_comparison"]["TT_peak1"]["amp_rel_err"] = 0.50
+            (sub_cv / "data" / "camb_validation.json").write_text(json.dumps(cvm), encoding="utf-8")
+            cp_cv = run_py([str(sub_cv / "scripts" / "validate_camb.py"), "--verify-manifest"], cwd=sub_cv)
+            record("regression_camb_validation_tamper", cp_cv.returncode != 0)
+        else:
+            record("regression_camb_validation_tamper", False, "missing data/camb_validation.json")
+
+    # Strict check: 35/35 rejected!
     n_pass = sum(1 for _, ok, _ in results if ok)
     n_tot = len(results)
     print(f"TAMPER_SUITE_SUMMARY passed={n_pass}/{n_tot}")
-    if n_pass != n_tot or n_tot < 26:
+    if n_pass != n_tot or n_tot < 35:
         raise SystemExit(1)
 
 

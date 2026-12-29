@@ -44,8 +44,11 @@ constexpr double T_CMB_UK = 2.7255e6;
 constexpr double N_EFF_STD = 3.044;
 constexpr double Y_HE = 0.2454;
 
-constexpr int LMAX_G = 12;   // Photon intensity & polarization multipoles 0..LMAX_G
-constexpr int LMAX_N = 12;   // Massless neutrino multipoles 0..LMAX_N
+#ifndef LMAX_BOLTZ
+#define LMAX_BOLTZ 12
+#endif
+constexpr int LMAX_G = LMAX_BOLTZ;   // Photon intensity & polarization multipoles 0..LMAX_G
+constexpr int LMAX_N = LMAX_BOLTZ;   // Massless neutrino multipoles 0..LMAX_N
 
 enum class EdeMode {
     LCDM = 0,
@@ -377,8 +380,8 @@ struct Background {
             }
         };
 
-        // 12 damped shooting iterations on (m, f)
-        for (int it = 0; it < 14; ++it) {
+        // 24 damped shooting iterations on (m, f)
+        for (int it = 0; it < 24; ++it) {
             double fmax = 0.0, amax = a_c;
             integrate_kg(m_mpc, f_mpl, false, fmax, amax);
             if (fmax <= 1e-12) break;
@@ -598,8 +601,12 @@ struct Background {
                     double saha_fac = std::pow(2.0 * PI * M_E_KG * K_B_SI * T / (H_P_SI * H_P_SI), 1.5);
                     double beta_B = alpha_B * saha_fac * std::exp(-E_I_J / (K_B_SI * T));
                     double beta_2 = alpha_B * saha_fac * std::exp(-0.25 * E_I_J / (K_B_SI * T));
-                    double lambda_alpha = H_si * 27.0 * (E_2S_1S_J * E_2S_1S_J * E_2S_1S_J) /
-                                          std::max(8.0 * PI * PI * n_H * std::max(1.0 - xev, 1e-12) * std::pow(HBAR_SI * C_SI, 3), 1e-120);
+                    // Peebles (1968), ApJ 153, 1 (doi:10.1086/149628); Seager, Sasselov & Scott (1999), ApJ 523, L1 (doi:10.1086/312250):
+                    // K_H = lambda_alpha^3 / (8 pi H) => Lambda_alpha = 8 pi H / (lambda_alpha^3 n_1s)
+                    // Using lambda_alpha = 2 pi hbar c / E_{2s->1s}:
+                    //   Lambda_alpha = H E_{2s->1s}^3 / (pi^2 n_H (1 - x_e) (hbar c)^3).
+                    double lambda_alpha = H_si * (E_2S_1S_J * E_2S_1S_J * E_2S_1S_J) /
+                                          std::max(PI * PI * n_H * std::max(1.0 - xev, 1e-12) * std::pow(HBAR_SI * C_SI, 3), 1e-120);
                     double C_P = (LAMBDA_2S_1S_SI + lambda_alpha) / (LAMBDA_2S_1S_SI + lambda_alpha + beta_2);
                     double dx_dt = C_P * (beta_B * (1.0 - xev) - n_H * alpha_B * xev * xev);
                     return dx_dt / H_si;
@@ -733,6 +740,7 @@ struct ModeHistory {
     double k = 0.0;
     std::vector<double> tau, ST_raw, SE_raw, Phi_p_Psi, Psi, Phi, Theta0, Theta1, Pi, d_ede, th_b;
     double max_ham_rel_err = 0.0;
+    double max_mom_rel_err = 0.0;
 };
 
 struct Spectra {
@@ -740,6 +748,7 @@ struct Spectra {
     std::vector<double> Dl_TT, Dl_TE, Dl_EE, Dl_phiphi; // in uK^2 (Dl = l(l+1) C_l / (2 pi))
     double r_s_rec = 0.0, r_d_silk = 0.0, z_rec = 0.0, theta_s_100 = 0.0, z_reio = 0.0;
     double max_ham_rel_err = 0.0;
+    double max_mom_rel_err = 0.0;
     double tau_0 = 0.0, tau_rec = 0.0;
 };
 
@@ -777,24 +786,40 @@ Vec rhs_boltzmann(const Background& bg, double tau, double k, const Vec& y, bool
         w_ede = nede_post ? bg.w_ede_analytic(std::max(a, bg.a_c)) : -1.0;
     } else if (bg.p.mode != EdeMode::LCDM && bg.p.f_ede > 0.0) w_ede = bg.w_ede_analytic(a);
 
-    // Momentum constraint for Phi': k^2 (Phi' + Hc Psi) = (3/2) Hc^2 sum Om_i (1+w_i) theta_i
+    // Einstein constraints (Ma & Bertschinger Eqs. 23a-23b):
+    //   Momentum:    k^2 (Phi' + Hc Psi) = (3/2) Hc^2 sum Om_i (1+w_i) theta_i
+    //   Hamiltonian: k^2 Phi + 3 Hc (Phi' + Hc Psi) = -(3/2) Hc^2 sum Om_i delta_i
     double sum_mom = Om_c * y[IDX_TC] + Om_b * y[IDX_TB]
                      + 4.0 * k * (Om_g * y[IDX_G0 + 1] + Om_nu * y[IDX_N0 + 1]);
+    double sum_d = Om_c * y[IDX_DC] + Om_b * y[IDX_DB]
+                   + 4.0 * (Om_g * y[IDX_G0] + Om_nu * y[IDX_N0]);
     double ede_mom = 0.0;
+    double ede_d = 0.0;
     if (bg.p.mode == EdeMode::AXIEDE_FLUID && bg.p.f_ede > 0.0) {
         ede_mom = Om_ede * (1.0 + w_ede) * y[IDX_E0 + 1];
+        ede_d = Om_ede * (1.0 + w_ede) * y[IDX_E0];
     } else if ((bg.p.mode == EdeMode::NEDE || bg.p.mode == EdeMode::NEDE_TWO_FLUID) && bg.p.f_ede > 0.0 && nede_post) {
         ede_mom = Om_ede * (1.0 + w_ede) * y[IDX_E0 + 1];
+        ede_d = Om_ede * y[IDX_E0];
     } else if (bg.p.mode == EdeMode::AXIEDE_KG && bg.p.f_ede > 0.0) {
-        // For scalar field: (rho+P) theta = k^2 phib' dphi / a^2; in units of rho_c100:
-        // (1/3) (f/M_Pl)^2 * k^2 * (phi_b'/H100_MPC) * (dphi/H100_MPC) / a^2
+        double th_b = bg.kg_phi_of_tau.eval(tau);
         double phip_b = bg.kg_dphi_of_tau.eval(tau);
         double f2 = bg.f_ax_mpl * bg.f_ax_mpl;
         double om_mom = (f2 / (3.0 * a * a * H100_MPC * H100_MPC)) * k * k * phip_b * y[IDX_E0];
+        double d_rho = (f2 / (3.0 * a * a * H100_MPC * H100_MPC)) *
+                       (phip_b * y[IDX_E0 + 1] - phip_b * phip_b * Psi +
+                        a * a * bg.m_ax_mpc * bg.m_ax_mpc * bg.dE_pot(th_b) * y[IDX_E0]);
         ede_mom = om_mom / H2_100;
+        ede_d = d_rho / H2_100;
     }
     sum_mom += ede_mom;
-    double Phi_p = -Hc * Psi + 1.5 * Hc * Hc * sum_mom / (k * k);
+    sum_d += ede_d;
+    // Hybrid evolution: use Hamiltonian constraint for superhorizon/horizon-entry modes (k < 2 Hc)
+    // to damp the spurious a*C_H = const mode (which grows to ~0.25*Om_m under pure momentum evolution),
+    // and momentum constraint deep subhorizon (k >= 2 Hc) to avoid the stiff -k^2/(3 Hc) eigenvalue.
+    double Phi_p_M = -Hc * Psi + 1.5 * Hc * Hc * sum_mom / (k * k);
+    double Phi_p_H = -Hc * Psi - (k * k * y[IDX_PHI] + 1.5 * Hc * Hc * sum_d) / (3.0 * Hc);
+    double Phi_p = (k < 2.0 * Hc) ? Phi_p_H : Phi_p_M;
     dy[IDX_PHI] = Phi_p;
     out_Phi_p = Phi_p;
     out_Psi = Psi;
@@ -813,16 +838,9 @@ Vec rhs_boltzmann(const Background& bg, double tau, double k, const Vec& y, bool
 
     if (tca_active) {
         // Tight-coupling approximation (1st-order slip, Ma & Bertschinger Eq. 74):
-        // theta_b - 3 k Theta_1 = slip; combined momentum equation for V_pb = (Theta_1 + R tb/(3k))/(1+R)
-        double slip = (R / (dkap * (1.0 + R))) * (-2.0 * Hc * (3.0 * k * y[IDX_G0 + 1] - y[IDX_TB]) +
-                       k * k * (y[IDX_G0] - 2.0 * y[IDX_G0 + 2])); // note: simplified leading slip
-        // More accurately (exact 1st-order in 1/dkap):
-        // (tb - tg)' + ... => tb - tg ~ (1/(dkap*(1+R))) * [ -Hc * tb + k^2 * (-Theta_0 + 2*Theta_2) ]
-        // Wait: check sign! tb' - tg' = -Hc tb + k^2(csb^2 db - Theta_0 + 2 Theta_2) - dkap(1 + R_inv)(tb - tg)
-        // Setting tb' - tg' = 0: tb - tg = [R/(dkap*(1+R))] * [ -Hc tb - k^2 (Theta_0 - 2 Theta_2) ]!
+        // Setting tb' - tg' = 0: tb - tg = [R/(dkap*(1+R))] * [ -Hc tg - k^2 (Theta_0 - 2 Theta_2) ]
         double tg = 3.0 * k * y[IDX_G0 + 1];
-        double d_t = (R / (dkap * (1.0 + R))) * (-Hc * tg - k * k * y[IDX_G0]);
-        (void)slip;
+        double d_t = (R / (dkap * (1.0 + R))) * (-Hc * tg - k * k * (y[IDX_G0] - 2.0 * y[IDX_G0 + 2]));
         double tb_eff = tg + d_t;
         // Exact combined momentum conservation:
         double rhs_comb = (-R * Hc * tb_eff + k * k * (y[IDX_G0] - 2.0 * y[IDX_G0 + 2] + (1.0 + R) * Psi)) / (1.0 + R);
@@ -965,6 +983,37 @@ double check_hamiltonian_rel(const Background& bg, double tau, double k, const V
     double lhs = k * k * y[IDX_PHI] + 3.0 * Hc * (Phi_p + Hc * Psi);
     double rhs = -1.5 * Hc * Hc * sum_d;
     double scale = std::max({std::fabs(lhs), std::fabs(rhs), Hc * Hc * 1e-6});
+    return std::fabs(lhs - rhs) / scale;
+}
+
+double check_momentum_rel(const Background& bg, double tau, double k, const Vec& y, double Phi_p, double Psi, bool nede_post) {
+    double a = std::exp(bg.x_of_tau.eval(tau));
+    double Hc = bg.Hc(tau);
+    double H2_100 = (Hc / (H100_MPC * a));
+    H2_100 *= H2_100;
+    double Om_g = (bg.omega_g * std::pow(a, -4)) / H2_100;
+    double Om_nu = (bg.omega_nu * std::pow(a, -4)) / H2_100;
+    double Om_b = (bg.p.omega_b * std::pow(a, -3)) / H2_100;
+    double Om_c = (bg.p.omega_c * std::pow(a, -3)) / H2_100;
+    double sum_mom = Om_c * y[IDX_TC] + Om_b * y[IDX_TB] + 4.0 * k * (Om_g * y[IDX_G0 + 1] + Om_nu * y[IDX_N0 + 1]);
+    if (bg.p.mode == EdeMode::AXIEDE_FLUID && bg.p.f_ede > 0.0) {
+        double Om_e = bg.omega_ede_analytic(a) / H2_100;
+        double we = bg.w_ede_analytic(a);
+        sum_mom += Om_e * (1.0 + we) * y[IDX_E0 + 1];
+    } else if ((bg.p.mode == EdeMode::NEDE || bg.p.mode == EdeMode::NEDE_TWO_FLUID) && bg.p.f_ede > 0.0 && nede_post) {
+        double ae = std::max(a, bg.a_c);
+        double Om_e = bg.omega_ede_analytic(ae) / H2_100;
+        double we = bg.w_ede_analytic(ae);
+        sum_mom += Om_e * (1.0 + we) * y[IDX_E0 + 1];
+    } else if (bg.p.mode == EdeMode::AXIEDE_KG && bg.p.f_ede > 0.0) {
+        double phip_b = bg.kg_dphi_of_tau.eval(tau);
+        double f2 = bg.f_ax_mpl * bg.f_ax_mpl;
+        double om_mom = (f2 / (3.0 * a * a * H100_MPC * H100_MPC)) * k * k * phip_b * y[IDX_E0];
+        sum_mom += om_mom / H2_100;
+    }
+    double lhs = k * k * (Phi_p + Hc * Psi);
+    double rhs = 1.5 * Hc * Hc * sum_mom;
+    double scale = std::max({std::fabs(lhs), std::fabs(rhs), k * k * Hc * 1e-6});
     return std::fabs(lhs - rhs) / scale;
 }
 
@@ -1136,7 +1185,9 @@ ModeHistory integrate_mode(const Background& bg, double k, bool record_history) 
         }
         if (z > 10.0 && z < 1e6 && (step_count % 25 == 0)) {
             double h_err = check_hamiltonian_rel(bg, tau, k, y, Phi_p, Psi, nede_post);
+            double m_err = check_momentum_rel(bg, tau, k, y, Phi_p, Psi, nede_post);
             mh.max_ham_rel_err = std::max(mh.max_ham_rel_err, h_err);
+            mh.max_mom_rel_err = std::max(mh.max_mom_rel_err, m_err);
         }
 
         double tmp1, tmp2, tmp3;
@@ -1208,7 +1259,7 @@ void compute_jl_all(double x, int lmax_req, std::vector<double>& jl) {
     for (int l = 0; l <= lmax_req; ++l) jl[l] *= scale;
 }
 
-Spectra compute_spectra(const Background& bg, const std::vector<int>& ell_list, int n_k = 160) {
+Spectra compute_spectra(const Background& bg, const std::vector<int>& ell_list, int n_k = 160, double nk_los_scale = 1.0) {
     Spectra sp;
     sp.ell = ell_list;
     const size_t n_ell = ell_list.size();
@@ -1235,11 +1286,12 @@ Spectra compute_spectra(const Background& bg, const std::vector<int>& ell_list, 
         k_grid.push_back(kv);
     }
 
-    // Fine tau grid across last-scattering + coarse ISW grid (compact & accurate!)
+    // Fine tau grid across last-scattering + resolved early-ISW post-recombination + late-ISW grid
     std::vector<double> tau_los;
-    for (double t = 25.0; t < bg.tau_rec - 95.0; t += 30.0) tau_los.push_back(t);
+    for (double t = 25.0; t < bg.tau_rec - 95.0; t += 25.0) tau_los.push_back(t);
     for (double t = std::max(25.0, bg.tau_rec - 95.0); t <= std::min(bg.tau_0 - 1.0, bg.tau_rec + 95.0); t += 3.0) tau_los.push_back(t);
-    for (double t = std::min(bg.tau_0 - 1.0, bg.tau_rec + 95.0) + 120.0; t < bg.tau_0 - 20.0; t += 240.0) tau_los.push_back(t);
+    for (double t = std::min(bg.tau_0 - 1.0, bg.tau_rec + 95.0) + 30.0; t < std::min(bg.tau_0 - 20.0, 950.0); t += 35.0) tau_los.push_back(t);
+    for (double t = std::min(bg.tau_0 - 20.0, 950.0) + 180.0; t < bg.tau_0 - 20.0; t += 200.0) tau_los.push_back(t);
     tau_los.push_back(bg.tau_0 - 20.0);
     const size_t nt = tau_los.size();
 
@@ -1286,6 +1338,7 @@ Spectra compute_spectra(const Background& bg, const std::vector<int>& ell_list, 
         double k = k_grid[ik];
         ModeHistory mh = integrate_mode(bg, k, true);
         sp.max_ham_rel_err = std::max(sp.max_ham_rel_err, mh.max_ham_rel_err);
+        sp.max_mom_rel_err = std::max(sp.max_mom_rel_err, mh.max_mom_rel_err);
 
         // Interpolate perturbation quantities onto tau_los
         Spline1D s_T0, s_Psi, s_Pi, s_tb, s_W;
@@ -1341,12 +1394,21 @@ Spectra compute_spectra(const Background& bg, const std::vector<int>& ell_list, 
     // Actually swap loops? Keeping ik outer avoids huge (n_k * n_ell) memory and allows caching dln k weights.
     // Dense k-grid for Bessel line-of-sight integration (cubic-spline interpolated from ODE sources!)
     // Eliminates j_l(k*chi) aliasing while keeping ODE runtime compact.
-    const int n_k_los = (n_k <= 100) ? 450 : 900;
-    std::vector<double> k_los(n_k_los);
-    for (int ik = 0; ik < n_k_los; ++ik) {
-        double u = static_cast<double>(ik) / (n_k_los - 1);
-        k_los[ik] = k_min + (k_max - k_min) * (0.04 * u + 0.96 * u * u);
+    // Alias-free piecewise-uniform k_los grid: Nyquist for j_l^2(k*chi) requires 2*dk*chi_rec < pi
+    // (dk < 1.1e-4 Mpc^-1). Using dk <= 5.95e-5 Mpc^-1 (dx <= 0.83 rad, 2*dx <= 1.66 << pi)
+    // eliminates ALL Bessel aliasing across ell in [30, 2500] and stabilizes FD Jacobians!
+    const double k_split = 0.002;
+    const int n_lo = static_cast<int>(std::round(60 * nk_los_scale));
+    const int n_hi = static_cast<int>(std::round(((n_k <= 100) ? 2800 : 4000) * nk_los_scale));
+    std::vector<double> k_los;
+    k_los.reserve(n_lo + n_hi + 1);
+    for (int ik = 0; ik < n_lo; ++ik) {
+        k_los.push_back(k_min + (k_split - k_min) * (static_cast<double>(ik) / n_lo));
     }
+    for (int ik = 0; ik <= n_hi; ++ik) {
+        k_los.push_back(k_split + (k_max - k_split) * (static_cast<double>(ik) / n_hi));
+    }
+    const int n_k_los = static_cast<int>(k_los.size());
     std::vector<double> dlnk_los(n_k_los, 0.0);
     for (int ik = 0; ik < n_k_los; ++ik) {
         if (ik > 0) dlnk_los[ik] += 0.5 * std::log(k_los[ik] / k_los[ik - 1]);
@@ -1500,6 +1562,7 @@ void write_spectra_json(std::ostream& os, const Spectra& sp, const Params& p, in
     os << sp2 << "\"tau_rec_Mpc\": " << sp.tau_rec << ",\n";
     os << sp2 << "\"100_theta_s\": " << sp.theta_s_100 << ",\n";
     os << sp2 << "\"max_ham_rel_err\": " << sp.max_ham_rel_err << ",\n";
+    os << sp2 << "\"max_mom_rel_err\": " << sp.max_mom_rel_err << ",\n";
     auto dump_vec = [&](const char* key, const std::vector<double>& v, bool comma) {
         os << sp2 << "\"" << key << "\": [";
         for (size_t i = 0; i < v.size(); ++i) {
@@ -1537,6 +1600,8 @@ void write_mode_ref(const std::string& path) {
         f << "    \"tau_star_Mpc\": " << bg.tau_star << ",\n";
         f << "    \"100_theta_s\": " << bg.theta_s_100 << ",\n";
         f << "    \"max_ham_rel_err\": " << mh.max_ham_rel_err << ",\n";
+        f << "    \"max_mom_rel_err\": " << mh.max_mom_rel_err << ",\n";
+        f << "    \"lmax\": " << LMAX_G << ",\n";
         f << "    \"k_Mpc_inv\": 0.05,\n";
         // Sample 12 evenly spaced points across tau_star..tau_rec
         std::vector<double> ts, phis, psis, t0s, t1s, pis, dedes;
@@ -1589,18 +1654,47 @@ void write_mode_ref(const std::string& path) {
 
 int main(int argc, char** argv) {
     try {
-        std::string out_dir = (argc > 1) ? argv[1] : "data";
-        bool quick = (argc > 2 && std::string(argv[2]) == "--quick");
-        int n_k = quick ? 80 : 110;
+        std::string out_dir = "data";
+        std::string out_name = "boltzmann_spectra.json";
+        bool quick = false;
+        bool lstep_half = false;
+        bool subset_conv = false;
+        int n_k = 110;
+        double fd_scale = 1.0;
+        double nk_los_scale = 1.0;
 
-        // Multipole grid: step 10 for [30, 500], step 20 for [520, 1500], step 25 for [1525, 2500]
+        // Parse positional out_dir plus optional convergence flags
+        int pos_arg = 0;
+        for (int i = 1; i < argc; ++i) {
+            std::string a = argv[i];
+            if (a == "--quick") quick = true;
+            else if (a == "--lstep-half") lstep_half = true;
+            else if (a == "--subset-conv") subset_conv = true;
+            else if (a == "--n-k" && i + 1 < argc) n_k = std::stoi(argv[++i]);
+            else if (a == "--fd-scale" && i + 1 < argc) fd_scale = std::stod(argv[++i]);
+            else if (a == "--nk-los-scale" && i + 1 < argc) nk_los_scale = std::stod(argv[++i]);
+            else if (a == "--out-name" && i + 1 < argc) out_name = argv[++i];
+            else if (pos_arg == 0) { out_dir = a; ++pos_arg; }
+        }
+        if (quick && n_k == 110) n_k = 80;
+
+        // Multipole grid: default 138 bins (10/20/25); --lstep-half gives ~261 bins (5/10/15)
         std::vector<int> ell;
-        for (int l = 30; l <= 500; l += 10) ell.push_back(l);
-        for (int l = 520; l <= 1500; l += 20) ell.push_back(l);
-        for (int l = 1525; l <= 2500; l += 25) ell.push_back(l);
+        if (lstep_half) {
+            for (int l = 30; l <= 500; l += 5) ell.push_back(l);
+            for (int l = 510; l <= 1500; l += 10) ell.push_back(l);
+            for (int l = 1515; l <= 2500; l += 15) ell.push_back(l);
+            if (ell.back() != 2500) ell.push_back(2500);
+        } else {
+            for (int l = 30; l <= 500; l += 10) ell.push_back(l);
+            for (int l = 520; l <= 1500; l += 20) ell.push_back(l);
+            for (int l = 1525; l <= 2500; l += 25) ell.push_back(l);
+        }
 
         // Quick reference mode export for independent Python cross-check
-        write_mode_ref(out_dir + "/cpp_mode_ref.json");
+        if (!subset_conv) {
+            write_mode_ref(out_dir + "/cpp_mode_ref.json");
+        }
 
         // Build LCDM baseline and match theta_s & r_s for all EDE/NEDE models
         Params p_lcdm;
@@ -1695,9 +1789,20 @@ int main(int argc, char** argv) {
         p_axi_n2.f_ede = match_f_for_rs(p_axi_n2, target_rs, p_axi.h);
         p_axi_n2.h = match_h_for_theta_s(p_axi_n2, target_theta);
 
+        // (G) Nonlinear theta_i checks for axiEDE (n=3, theta_i=2.0 and 2.9, matched r_s & theta_s)
+        Params p_axi_th20 = p_axi;
+        p_axi_th20.name = "AXIEDE_TH20";
+        p_axi_th20.theta_i = 2.0;
+        p_axi_th20.h = match_h_for_theta_s(p_axi_th20, target_theta);
+
+        Params p_axi_th29 = p_axi;
+        p_axi_th29.name = "AXIEDE_TH29";
+        p_axi_th29.theta_i = 2.9;
+        p_axi_th29.h = match_h_for_theta_s(p_axi_th29, target_theta);
+
         // Grid over (f_ede, log10_zc) for robustness check
         std::vector<Params> grid_pairs;
-        if (!quick) {
+        if (!quick && !subset_conv) {
             for (double fe : {0.06, 0.14}) {
                 for (double zc : {2500.0, 5000.0}) {
                     Params pa = p_axi;
@@ -1717,26 +1822,41 @@ int main(int argc, char** argv) {
             }
         }
 
-        // Compute Fisher central-difference derivatives around AXIEDE_BASE (6 LCDM + f_ede + log10_zc)
-        // AND d/dw_post around NEDE_BASE!
-        std::vector<Params> models = {
-            p_lcdm, p_axi, p_nede, p_nede_85, p_nede_2f, p_axi_kg,
-            p_abl_axi_cs1, p_abl_nede_cs1_ad, p_abl_nede_cs1, p_abl_nede_ad,
-            p_abl_nede_hm05, p_abl_nede_w05, p_axi_n2
-        };
-        for (const auto& gp : grid_pairs) models.push_back(gp);
+        // Compute Fisher central-difference derivatives around AXIEDE_BASE (6 LCDM + f_ede + log10_zc + theta_i)
+        // AND d/dw_post, d/d(H_*/m) around NEDE_BASE!
+        std::vector<Params> models;
+        if (subset_conv) {
+            models = {p_lcdm, p_axi, p_nede, p_nede_85, p_nede_2f, p_abl_nede_w05, p_abl_nede_hm05};
+        } else {
+            models = {
+                p_lcdm, p_axi, p_nede, p_nede_85, p_nede_2f, p_axi_kg,
+                p_abl_axi_cs1, p_abl_nede_cs1_ad, p_abl_nede_cs1, p_abl_nede_ad,
+                p_abl_nede_hm05, p_abl_nede_w05, p_axi_n2, p_axi_th20, p_axi_th29
+            };
+            for (const auto& gp : grid_pairs) models.push_back(gp);
+        }
 
-        std::ofstream fo(out_dir + "/boltzmann_spectra.json");
-        if (!fo) throw std::runtime_error("Cannot open boltzmann_spectra.json");
+        std::ofstream fo(out_dir + "/" + out_name);
+        if (!fo) throw std::runtime_error("Cannot open " + out_name);
         fo << "{\n  \"ell\": [";
         for (size_t i = 0; i < ell.size(); ++i) { if (i) fo << ","; fo << ell[i]; }
-        fo << "],\n  \"n_k\": " << n_k << ",\n  \"models\": [\n";
-        double worst_ham = 0.0;
+        fo << "],\n  \"n_k\": " << n_k
+           << ",\n  \"n_k_los_scale\": " << nk_los_scale
+           << ",\n  \"fd_scale\": " << fd_scale
+           << ",\n  \"lmax\": " << LMAX_G
+           << ",\n  \"models\": [\n";
+        double worst_ham = 0.0, worst_mom = 0.0;
+        double worst_phys_ham = 0.0, worst_phys_mom = 0.0;
         for (size_t i = 0; i < models.size(); ++i) {
             Background bg;
             bg.build(models[i]);
-            Spectra sp = compute_spectra(bg, ell, n_k);
+            Spectra sp = compute_spectra(bg, ell, n_k, nk_los_scale);
             worst_ham = std::max(worst_ham, sp.max_ham_rel_err);
+            worst_mom = std::max(worst_mom, sp.max_mom_rel_err);
+            if (!models[i].nede_adiabatic_ic) {
+                worst_phys_ham = std::max(worst_phys_ham, sp.max_ham_rel_err);
+                worst_phys_mom = std::max(worst_phys_mom, sp.max_mom_rel_err);
+            }
             write_spectra_json(fo, sp, models[i], 4);
             fo << (i + 1 < models.size() ? ",\n" : "\n");
             if (i < 3) {
@@ -1751,22 +1871,23 @@ int main(int argc, char** argv) {
                           << " r_s=" << sp.r_s_rec << " r_d=" << sp.r_d_silk
                           << " z_rec=" << sp.z_rec << " 100th=" << sp.theta_s_100
                           << " TT_pk1=" << peak_tt << "@l=" << l_pk
-                          << " ham_err=" << sp.max_ham_rel_err << "\n";
+                          << " ham_err=" << sp.max_ham_rel_err
+                          << " mom_err=" << sp.max_mom_rel_err << "\n";
             }
         }
         fo << "  ],\n";
 
-        // Fisher derivatives (central differences around NEDE_BASE and AXIEDE_BASE)
+        // Fisher derivatives (central differences around AXIEDE_BASE and NEDE_BASE)
         struct DerivSpec { std::string name; double step; };
         std::vector<DerivSpec> dspecs = {
-            {"omega_b", 0.0005},
-            {"omega_c", 0.003},
-            {"h", 0.008},
-            {"ln10As", 0.02},
-            {"n_s", 0.01},
-            {"tau_reio", 0.01},
-            {"f_ede", 0.01},
-            {"log10_zc", 0.04},
+            {"omega_b", 0.0005 * fd_scale},
+            {"omega_c", 0.003 * fd_scale},
+            {"h", 0.008 * fd_scale},
+            {"ln10As", 0.02 * fd_scale},
+            {"n_s", 0.01 * fd_scale},
+            {"tau_reio", 0.01 * fd_scale},
+            {"f_ede", 0.01 * fd_scale},
+            {"log10_zc", 0.04 * fd_scale},
         };
         auto apply_shift = [](Params pm, const std::string& nm, double delta) {
             if (nm == "omega_b") pm.omega_b += delta;
@@ -1778,64 +1899,58 @@ int main(int argc, char** argv) {
             else if (nm == "f_ede") pm.f_ede += delta;
             else if (nm == "log10_zc") pm.log10_zc += delta;
             else if (nm == "w_post") pm.w_post += delta;
+            else if (nm == "theta_i") pm.theta_i += delta;
+            else if (nm == "H_over_m_trig") pm.H_over_m_trig += delta;
             return pm;
+        };
+        auto dump_deriv = [&](const std::string& key, const Params& base_p, const std::string& field, double step, bool comma) {
+            Params pp = apply_shift(base_p, field, +step);
+            Params pm = apply_shift(base_p, field, -step);
+            Background bgp, bgm;
+            bgp.build(pp); bgm.build(pm);
+            Spectra spp = compute_spectra(bgp, ell, n_k, nk_los_scale);
+            Spectra spm = compute_spectra(bgm, ell, n_k, nk_los_scale);
+            double inv2 = 0.5 / step;
+            fo << "    \"" << key << "\": {\n";
+            auto dump_d = [&](const char* dkey, const std::vector<double>& vp, const std::vector<double>& vm, bool c) {
+                fo << "      \"" << dkey << "\": [";
+                for (size_t j = 0; j < ell.size(); ++j) {
+                    if (j) fo << ",";
+                    fo << (vp[j] - vm[j]) * inv2;
+                }
+                fo << "]" << (c ? ",\n" : "\n");
+            };
+            dump_d("dTT", spp.Dl_TT, spm.Dl_TT, true);
+            dump_d("dTE", spp.Dl_TE, spm.Dl_TE, true);
+            dump_d("dEE", spp.Dl_EE, spm.Dl_EE, false);
+            fo << "    }" << (comma ? ",\n" : "\n");
         };
         fo << "  \"jacobian_at_AXIEDE_BASE\": {\n";
         for (size_t id = 0; id < dspecs.size(); ++id) {
-            Params pp = apply_shift(p_axi, dspecs[id].name, +dspecs[id].step);
-            Params pm = apply_shift(p_axi, dspecs[id].name, -dspecs[id].step);
-            Background bgp, bgm;
-            bgp.build(pp); bgm.build(pm);
-            Spectra spp = compute_spectra(bgp, ell, n_k);
-            Spectra spm = compute_spectra(bgm, ell, n_k);
-            double inv2 = 0.5 / dspecs[id].step;
-            fo << "    \"" << dspecs[id].name << "\": {\n";
-            auto dump_d = [&](const char* key, const std::vector<double>& vp, const std::vector<double>& vm, bool comma) {
-                fo << "      \"" << key << "\": [";
-                for (size_t j = 0; j < ell.size(); ++j) {
-                    if (j) fo << ",";
-                    fo << (vp[j] - vm[j]) * inv2;
-                }
-                fo << "]" << (comma ? ",\n" : "\n");
-            };
-            dump_d("dTT", spp.Dl_TT, spm.Dl_TT, true);
-            dump_d("dTE", spp.Dl_TE, spm.Dl_TE, true);
-            dump_d("dEE", spp.Dl_EE, spm.Dl_EE, false);
-            fo << "    },\n";
+            dump_deriv(dspecs[id].name, p_axi, dspecs[id].name, dspecs[id].step, true);
         }
-        // Extra derivative: d/dw_post at NEDE_BASE (for marginalizing over NEDE w_*!)
-        {
-            double dw = 0.04;
-            Params pp = apply_shift(p_nede, "w_post", +dw);
-            Params pm = apply_shift(p_nede, "w_post", -dw);
-            Background bgp, bgm;
-            bgp.build(pp); bgm.build(pm);
-            Spectra spp = compute_spectra(bgp, ell, n_k);
-            Spectra spm = compute_spectra(bgm, ell, n_k);
-            double inv2 = 0.5 / dw;
-            fo << "    \"w_post_NEDE\": {\n";
-            auto dump_d = [&](const char* key, const std::vector<double>& vp, const std::vector<double>& vm, bool comma) {
-                fo << "      \"" << key << "\": [";
-                for (size_t j = 0; j < ell.size(); ++j) {
-                    if (j) fo << ",";
-                    fo << (vp[j] - vm[j]) * inv2;
-                }
-                fo << "]" << (comma ? ",\n" : "\n");
-            };
-            dump_d("dTT", spp.Dl_TT, spm.Dl_TT, true);
-            dump_d("dTE", spp.Dl_TE, spm.Dl_TE, true);
-            dump_d("dEE", spp.Dl_EE, spm.Dl_EE, false);
-            fo << "    }\n";
-        }
+        // Extra nuisance derivatives for full local marginalization:
+        //   w_post_NEDE   at NEDE_BASE (w_* = 2/3)
+        //   theta_i_AXI   at AXIEDE_BASE (theta_i = 2.6, well away from inflection theta = 2.3005)
+        //   H_over_m_NEDE at NEDE_BASE (H_*/m = 0.2)
+        dump_deriv("w_post_NEDE", p_nede, "w_post", 0.04 * fd_scale, true);
+        dump_deriv("theta_i_AXI", p_axi, "theta_i", 0.05 * fd_scale, true);
+        dump_deriv("H_over_m_NEDE", p_nede, "H_over_m_trig", 0.008 * fd_scale, false);
         fo << "  },\n";
-        fo << "  \"worst_hamiltonian_rel_err\": " << std::setprecision(12) << worst_ham << "\n";
+        fo << "  \"worst_hamiltonian_rel_err\": " << std::setprecision(12) << worst_ham << ",\n";
+        fo << "  \"worst_momentum_rel_err\": " << std::setprecision(12) << worst_mom << ",\n";
+        fo << "  \"worst_physical_ham_rel_err\": " << std::setprecision(12) << worst_phys_ham << ",\n";
+        fo << "  \"worst_physical_mom_rel_err\": " << std::setprecision(12) << worst_phys_mom << "\n";
         fo << "}\n";
         fo.close();
 
         std::cout << "CPP_BOLTZMANN_DONE models=" << models.size()
                   << " ell_bins=" << ell.size()
                   << " n_k=" << n_k
-                  << " worst_ham_err=" << worst_ham << "\n";
+                  << " lmax=" << LMAX_G
+                  << " worst_phys_ham=" << worst_phys_ham
+                  << " worst_phys_mom=" << worst_phys_mom
+                  << " worst_all_ham=" << worst_ham << "\n";
         return 0;
     } catch (const std::exception& e) {
         std::cerr << "FATAL: " << e.what() << "\n";
