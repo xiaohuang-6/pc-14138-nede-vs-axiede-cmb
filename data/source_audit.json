@@ -1,0 +1,230 @@
+{
+  "audit_version": 1,
+  "crossref_verified_dois": [
+    {
+      "doi": "10.1086/175624",
+      "ref": "Hu & Sugiyama (1995), ApJ 444, 489"
+    },
+    {
+      "doi": "10.1086/177989",
+      "ref": "Hu & Sugiyama (1996), ApJ 471, 542"
+    },
+    {
+      "doi": "10.1086/176550",
+      "ref": "Ma & Bertschinger (1995), ApJ 455, 7"
+    },
+    {
+      "doi": "10.1086/177793",
+      "ref": "Seljak & Zaldarriaga (1996), ApJ 469, 437"
+    },
+    {
+      "doi": "10.1086/306274",
+      "ref": "Hu (1998), ApJ 506, 485"
+    }
+  ],
+  "deleted_unrelated_hits": [
+    "2006.06681",
+    "2108.01247"
+  ],
+  "num_primary_sources": 20,
+  "problem": "PC-14138",
+  "sources": [
+    {
+      "arxiv_id": "2302.09032v3",
+      "extracted_checks": {
+        "has_cs2_ka_formula": true,
+        "has_w_ede_formula": true
+      },
+      "pdf_bytes": 8983041,
+      "pdf_sha256": "4633f33343ee40321f493f2b3b5a3e2f7d71422610e014dbce6a2759a75bab7c",
+      "role": "card_source_1_posed",
+      "url": "https://arxiv.org/abs/2302.09032",
+      "verified_values": {
+        "cs2_ka_tag": "Eq. (25)",
+        "nede_cs2_eq_w_present": true,
+        "w_ede_tag": "Eq. (21)"
+      }
+    },
+    {
+      "arxiv_id": "2408.14537v2",
+      "pdf_bytes": 2722026,
+      "pdf_sha256": "a2b2f31eefbd52e1a661cc8765c20305f2962533ef24adca4ad26597a624bc80",
+      "role": "settled_0_time_dep_w_NEDE",
+      "url": "https://arxiv.org/abs/2408.14537",
+      "verified_values": {
+        "H_star_over_m_cold_nede": "0.2",
+        "dchi2_ext_vs_base_plik": "-4",
+        "dw_dlna_npipe": "0.95^{+0.70}_{-1.7}",
+        "dw_dlna_plik": "-0.38^{+0.31}_{-0.52}",
+        "qdmap_base_npipe_camspec_sigma": "3.5",
+        "qdmap_base_npipe_hillipop_sigma": "3.7",
+        "qdmap_base_plik_sigma": "2.8",
+        "r_f_plik": "0.68^{+0.20}_{-0.13}"
+      }
+    },
+    {
+      "arxiv_id": "2607.13283v1",
+      "pdf_bytes": 27630903,
+      "pdf_sha256": "14d761432e14b4848c2bb5c79af3481e369c9b484c9c07b5959cd165f79bbfa9",
+      "role": "card_source_2_progress_and_settled_1",
+      "url": "https://arxiv.org/abs/2607.13283",
+      "verified_values": {
+        "ranking_reversal_verified": true,
+        "table11_NEDE_3w_base": "2.55\\pm 0.26",
+        "table2_EDE_DMAP_base": "2.51",
+        "table2_NEDE_DMAP_base": "3.06",
+        "table3_EDE_shift_base": "2.6",
+        "table3_NEDE_shift_base": "2.2",
+        "table5_EDE_chi2_base": 5940.94,
+        "table5_EDE_dchi2_base": -29.4,
+        "table5_EDE_neg_dAIC_base": 23.4,
+        "table5_NEDE_chi2_base": 5944.32,
+        "table5_NEDE_dchi2_base": -26.02,
+        "table5_NEDE_neg_dAIC_base": 20.02,
+        "table6_lnBF_EDE_base": 10.51,
+        "table6_lnBF_NEDE_base": 3.03
+      }
+    },
+    {
+      "arxiv_id": "2503.20002v2",
+      "pdf_bytes": 19278552,
+      "pdf_sha256": "f189a8d875266518d558058c113896a24b8a71604766bdabddf7687ee80febcf",
+      "role": "damping_tail_TE_signature",
+      "url": "https://arxiv.org/abs/2503.20002",
+      "verified_values": {
+        "NEDE_S8": "0.847\\pm 0.013",
+        "damping_degeneracy_eq1": "\\delta\\theta_{\\rm d}/\\theta_{\\rm d}=0.2\\delta n_{s}/n_{s}",
+        "mentions_cold_NEDE_TE_upturn_1500": true,
+        "tNEDE_S8": "0.818^{+0.022}_{-0.019}"
+      }
+    },
+    {
+      "arxiv_id": "1811.04083v2",
+      "pdf_bytes": 1135737,
+      "pdf_sha256": "dfeb28f5917368fcaa43c7050f655317ee289d4049bcbd04c42010ed9411ce53",
+      "role": "primary_literature",
+      "url": "https://arxiv.org/abs/1811.04083",
+      "verified_phrase_matched": true
+    },
+    {
+      "arxiv_id": "1905.12618v3",
+      "pdf_bytes": 3312148,
+      "pdf_sha256": "bfe045eedb1135dfc8a626537f6b2e02f1ccce0a728c1d44ba97635f444a2b8c",
+      "role": "primary_literature",
+      "url": "https://arxiv.org/abs/1905.12618",
+      "verified_phrase_matched": true
+    },
+    {
+      "arxiv_id": "1908.06995v1",
+      "pdf_bytes": 6148539,
+      "pdf_sha256": "e0fe8f13b1523eb25bc7a301cd09dd817668cafba99b72f1aa54bd1ba8ba8413",
+      "role": "primary_literature",
+      "url": "https://arxiv.org/abs/1908.06995",
+      "verified_phrase_matched": true
+    },
+    {
+      "arxiv_id": "1910.10739v5",
+      "pdf_bytes": 1360883,
+      "pdf_sha256": "ddcf5ed66426080aa5f56305748f9d5c459dbf86b6c4eec6c252b1f6a848f890",
+      "role": "primary_literature",
+      "url": "https://arxiv.org/abs/1910.10739",
+      "verified_phrase_matched": true
+    },
+    {
+      "arxiv_id": "2006.06686v3",
+      "pdf_bytes": 4059847,
+      "pdf_sha256": "c5164551fff89d1e90438c748fb4170c5afc347c0fd1c1b0618e88af9c5653c1",
+      "role": "primary_literature",
+      "url": "https://arxiv.org/abs/2006.06686",
+      "verified_phrase_matched": true
+    },
+    {
+      "arxiv_id": "2302.07934v1",
+      "pdf_bytes": 1641524,
+      "pdf_sha256": "c4a36f93cfd021349fafd71558d0095176dcdd6d74078b8244b23af5c2e856b5",
+      "role": "primary_literature",
+      "url": "https://arxiv.org/abs/2302.07934",
+      "verified_phrase_matched": true
+    },
+    {
+      "arxiv_id": "2305.08895v1",
+      "pdf_bytes": 4714903,
+      "pdf_sha256": "ab7553aae909320367d797f4c55fafc23b94d87c44a405d02e9fa23a84f1f83b",
+      "role": "primary_literature",
+      "url": "https://arxiv.org/abs/2305.08895",
+      "verified_phrase_matched": true
+    },
+    {
+      "arxiv_id": "2507.23355v2",
+      "pdf_bytes": 3759513,
+      "pdf_sha256": "bf02e3afd70537e99cd1e82d00f01325d5a1630b0ad5796b3ac62733c39f5e8c",
+      "role": "primary_literature",
+      "url": "https://arxiv.org/abs/2507.23355",
+      "verified_phrase_matched": true
+    },
+    {
+      "arxiv_id": "2511.16606v1",
+      "pdf_bytes": 1024882,
+      "pdf_sha256": "a5744a5f6d78bb9681e97e526f82577f49b6ce60002cad4a8f25fa8e95f4fc18",
+      "role": "primary_literature",
+      "url": "https://arxiv.org/abs/2511.16606",
+      "verified_phrase_matched": true
+    },
+    {
+      "arxiv_id": "2112.00770v2",
+      "pdf_bytes": 2157082,
+      "pdf_header_valid": true,
+      "pdf_sha256": "51054356c36f8aa53ba06604251405567c58086ca4943877e6f91b6b7af38876",
+      "role": "foundational_or_cmb_dataset_pdf",
+      "url": "https://arxiv.org/abs/2112.00770"
+    },
+    {
+      "arxiv_id": "2508.03795v2",
+      "pdf_bytes": 1388643,
+      "pdf_header_valid": true,
+      "pdf_sha256": "5eb4ba6fbd39a26a92481d7ec6425bff3b9ac7c72df325e419de94d403e17918",
+      "role": "foundational_or_cmb_dataset_pdf",
+      "url": "https://arxiv.org/abs/2508.03795"
+    },
+    {
+      "arxiv_id": "2503.14452",
+      "pdf_bytes": 9341781,
+      "pdf_header_valid": true,
+      "pdf_sha256": "e954c1addef58bbef9c5c1381f923b8afdd50b23fb4493dceb82489feea77f5e",
+      "role": "foundational_or_cmb_dataset_pdf",
+      "url": "https://arxiv.org/abs/2503.14452"
+    },
+    {
+      "arxiv_id": "2506.20707",
+      "pdf_bytes": 9404381,
+      "pdf_header_valid": true,
+      "pdf_sha256": "29e0b0f693df02c014cf316d87e66f76894988d4a835cdeb61dcf0c0646e99e8",
+      "role": "foundational_or_cmb_dataset_pdf",
+      "url": "https://arxiv.org/abs/2506.20707"
+    },
+    {
+      "arxiv_id": "astro-ph/9407093",
+      "pdf_bytes": 466209,
+      "pdf_header_valid": true,
+      "pdf_sha256": "3566dbf0402d14c80bdb399a1bd084933f3133502338da68f32dcb4e9ae10b86",
+      "role": "foundational_or_cmb_dataset_pdf",
+      "url": "https://arxiv.org/abs/astro-ph/9407093"
+    },
+    {
+      "arxiv_id": "astro-ph/9506072",
+      "pdf_bytes": 710665,
+      "pdf_header_valid": true,
+      "pdf_sha256": "8893f63227cbf374853265e43d62af19a1ba726e7e0b0b575fdeed5fb0c0575a",
+      "role": "foundational_or_cmb_dataset_pdf",
+      "url": "https://arxiv.org/abs/astro-ph/9506072"
+    },
+    {
+      "arxiv_id": "astro-ph/9510117",
+      "pdf_bytes": 744038,
+      "pdf_header_valid": true,
+      "pdf_sha256": "75240619e2b558d7a16dc16a5b1c26e9d145bc74a0e465813515740bb364e5e5",
+      "role": "foundational_or_cmb_dataset_pdf",
+      "url": "https://arxiv.org/abs/astro-ph/9510117"
+    }
+  ]
+}

@@ -1,0 +1,146 @@
+{
+  "axiede_sound_speed_and_paley_wiener": {
+    "H_c_Mpc_inv_zc3500": "39.1453347554352726",
+    "crossover_scales": {
+      "n2_theta0.5": {
+        "cs2_at_k_0p01": "0.36849755982762",
+        "cs2_at_k_0p10": "0.89850307860258",
+        "ell_cross": "589.049487438",
+        "k_cross_Mpc_inv": "0.04237766096672747",
+        "varpi_over_H_at_ac": "1.547296190935406"
+      },
+      "n2_theta1.5": {
+        "cs2_at_k_0p01": "0.34605771698204",
+        "cs2_at_k_0p10": "0.77368879692088",
+        "ell_cross": "996.474368974",
+        "k_cross_Mpc_inv": "0.07168880352333923",
+        "varpi_over_H_at_ac": "2.617506726278984"
+      },
+      "n2_theta2.0": {
+        "cs2_at_k_0p01": "0.33496307446918",
+        "cs2_at_k_0p10": "0.46455067697194",
+        "ell_cross": "2807.87885476",
+        "k_cross_Mpc_inv": "0.2020056730046726",
+        "varpi_over_H_at_ac": "7.375645593863227"
+      },
+      "n2_theta2.6": {
+        "cs2_at_k_0p01": "0.33868495711463",
+        "cs2_at_k_0p10": "0.63152109056691",
+        "ell_cross": "1545.16980799",
+        "k_cross_Mpc_inv": "0.1111632955385529",
+        "varpi_over_H_at_ac": "4.058802204625602"
+      },
+      "n2_theta2.9": {
+        "cs2_at_k_0p01": "0.33935253144398",
+        "cs2_at_k_0p10": "0.65116184078813",
+        "ell_cross": "1456.23132554",
+        "k_cross_Mpc_inv": "0.1047648435636884",
+        "varpi_over_H_at_ac": "3.825181468069042"
+      },
+      "n3_theta0.5": {
+        "cs2_at_k_0p01": "0.54065272364194",
+        "cs2_at_k_0p10": "0.94923912805387",
+        "ell_cross": "467.240574480",
+        "k_cross_Mpc_inv": "0.03361442981873101",
+        "varpi_over_H_at_ac": "1.062901096108524"
+      },
+      "n3_theta1.5": {
+        "cs2_at_k_0p01": "0.51459311362951",
+        "cs2_at_k_0p10": "0.87519866012986",
+        "ell_cross": "801.666590700",
+        "k_cross_Mpc_inv": "0.05767385544607873",
+        "varpi_over_H_at_ac": "1.823669314071854"
+      },
+      "n3_theta2.0": {
+        "cs2_at_k_0p01": "0.50372465414996",
+        "cs2_at_k_0p10": "0.71437086400377",
+        "ell_cross": "1604.47581134",
+        "k_cross_Mpc_inv": "0.1154299144849223",
+        "varpi_over_H_at_ac": "3.649937937110867"
+      },
+      "n3_theta2.6": {
+        "cs2_at_k_0p01": "0.50170941125540",
+        "cs2_at_k_0p10": "0.62771445367238",
+        "ell_cross": "2373.19193081",
+        "k_cross_Mpc_inv": "0.1707332324326746",
+        "varpi_over_H_at_ac": "5.398649951031418"
+      },
+      "n3_theta2.9": {
+        "cs2_at_k_0p01": "0.50198937110100",
+        "cs2_at_k_0p10": "0.64272024928686",
+        "ell_cross": "2199.25811835",
+        "k_cross_Mpc_inv": "0.1582200085146910",
+        "varpi_over_H_at_ac": "5.002977036452787"
+      }
+    },
+    "cs2_formula": "(2*a**2*omega**2*(n - 1) + k**2)/(2*a**2*omega**2*(n + 1) + k**2)",
+    "cs2_high_k_limit": "1",
+    "cs2_low_k_limit": "(2*a**2*n*omega**2 - 2*a**2*omega**2)/(2*a**2*n*omega**2 + 2*a**2*omega**2)",
+    "k_cross_formula": "a*omega*sqrt(2*n + 2)",
+    "paley_wiener_decay_table": {
+      "omega_tau_1": {
+        "kink_C0": "0.5000000000000000",
+        "ratio_c0_to_sech2": "1.838038955187489",
+        "ratio_step_to_sech2": "2.599379618596220",
+        "smooth_sech2_Cinf": "0.2720290549821332",
+        "step_jump_C_minus1": "0.7071067811865475"
+      },
+      "omega_tau_10": {
+        "kink_C0": "0.009900990099009901",
+        "ratio_c0_to_sech2": "6938447336.137967",
+        "ratio_step_to_sech2": "69730532731.88414",
+        "smooth_sech2_Cinf": "1.426974886361381e-12",
+        "step_jump_C_minus1": "0.09950371902099891"
+      },
+      "omega_tau_20": {
+        "kink_C0": "0.002493765586034913",
+        "ratio_c0_to_sech2": "3.847448720577232e+22",
+        "ratio_step_to_sech2": "7.704510058820109e+23",
+        "smooth_sech2_Cinf": "6.481608377773969e-26",
+        "step_jump_C_minus1": "0.04993761694389223"
+      },
+      "omega_tau_3": {
+        "kink_C0": "0.1000000000000000",
+        "ratio_c0_to_sech2": "65.73973296133548",
+        "ratio_step_to_sech2": "207.8872889290660",
+        "smooth_sech2_Cinf": "0.001521150079189012",
+        "step_jump_C_minus1": "0.3162277660168379"
+      },
+      "omega_tau_5": {
+        "kink_C0": "0.03846153846153846",
+        "ratio_c0_to_sech2": "8123.787384571763",
+        "ratio_step_to_sech2": "41423.35039821031",
+        "smooth_sech2_Cinf": "4.734434401198441e-6",
+        "step_jump_C_minus1": "0.1961161351381840"
+      }
+    },
+    "step_FT_abs2": "T**2/(T**2*omega**2 + 1)"
+  },
+  "israel_junction_and_gauge": {
+    "Phi_prime_jump": "3*H_c**2*f_NEDE*(alpha + r_trig)*(w_s + 1)/2",
+    "Psi_prime_jump": "3*H_c**2*f_NEDE*(alpha + r_trig)*(w_s + 1)/2",
+    "cn_gauge_adiabatic_ic_U": "-3*psi_0/2",
+    "cn_gauge_adiabatic_ic_theta_over_k2tau": "1/2",
+    "gauge_shift_alpha_jump": "0",
+    "hamiltonian_momentum_consistency_residual": "0",
+    "note_on_2302_09032_eq28_convention": "Reproduces arXiv:2302.09032 Eq. (28) identically: (3*cs2 - 4)/(4*(3*cs2 + 6*w_f + 16)) == -((4 - 3*cs2)/2)/(32 + 6*cs2 + 12*w_f).",
+    "rd_constraints_ham_mom": "0, 0",
+    "sync_rd_U_at_C_half": "(3*cs2 - 4)/(4*(3*cs2 + 6*w_f + 16))",
+    "sync_rd_U_sol_general_C": "C_s*(3*cs2 - 4)/(2*(3*cs2 + 6*w_f + 16))",
+    "sync_rd_theta_at_C_half": "-cs2/(12*cs2 + 24*w_f + 64)",
+    "sync_rd_theta_sol_general_C": "-C_s*cs2/(6*cs2 + 12*w_f + 32)",
+    "synchronous_to_newtonian_form_invariant": true,
+    "weyl_potential_slope_jump": "3*H_c**2*f_NEDE*(alpha + r_trig)*(w_s + 1)",
+    "zeta_conservation_jump": "0"
+  },
+  "klein_gordon_conformal_newtonian": {
+    "bg_kg_eq": "phib'' + 2 Hc phib' + a^2 V'(phib) = 0",
+    "metric_signature": "ds^2 = a^2 [-(1+2 Psi) dtau^2 + (1-2 Phi) dx^2]",
+    "pert_kg_eq": "dphi'' + 2 Hc dphi' + (k^2 + a^2 V'') dphi = (Psi' + 3 Phi') phib' - 2 a^2 V' Psi",
+    "sqrt_neg_g_g00_O1": "a**2*(eps*(3*Phi + Psi) - 1)",
+    "sympy_residual_bg": "0",
+    "sympy_residual_pert": "0"
+  },
+  "status": "VERIFIED",
+  "theorem": "T2_covariant_matching_sound_speed_and_paley_wiener"
+}
